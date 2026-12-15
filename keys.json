@@ -1,5 +1,8 @@
 {
   "global": {
     "cmd-y": "mod.open:sessions"
+  },
+  "mod:sessions": {
+    "ctrl-s": "sessions.split"
   }
 }

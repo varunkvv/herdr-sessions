@@ -11,7 +11,7 @@ import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, ScrollHandle } from "gpui-base";
 import {
   exec, appHome, home, checking, spaces, panes, terminals, focused, knownAgents, run,
-  theme, props, closeOverlay, shared, notify,
+  theme, props, closeOverlay, shared, notify, nextCommand,
 } from "herdr";
 
 const HELPER = "mods/sessions/bin/herdr-sessions";
@@ -127,6 +127,15 @@ export default class Sessions extends View {
       cx.notify();
     });
     this.load(false, cx);
+    // Keys bound to this mod in keys.json ("mod:sessions": {"ctrl-s":
+    // "sessions.split"}) arrive here, even while the filter field has focus.
+    cx.spawn(async (cx) => {
+      for (;;) {
+        const c = await nextCommand();
+        if (c === "split" || c === "sessions.split") this.open(this.rows().items[this.at], "split");
+        cx.notify();
+      }
+    });
   }
 
   load(all, cx) {
@@ -203,11 +212,13 @@ export default class Sessions extends View {
   }
 
   open(item, how) {
-    if (!item) return;
+    if (!item || this.opened) return; // Ctrl+S can arrive both as a key and as a command
+
     const s = item.s;
     if (s.readonly) {
       return notify({ title: "This is a Cursor editor chat", body: "Sessions can show it, but the Cursor CLI can't resume it. Open it from the Cursor editor.", level: "info" });
     }
+    this.opened = true;
     this.close();
     if (item.terminal) return run("agent.focus", { terminal: item.terminal });
     const name = item.name.length > 32 ? item.name.slice(0, 31).trimEnd() + "…" : item.name;
@@ -379,6 +390,12 @@ export default class Sessions extends View {
       .text_size(13)
       .on_key_down((e, cx) => {
         const n = r.items.length;
+        // Ctrl+S, matched like the shipped picker matches Ctrl+D: by key and modifier.
+        if (e.key === "s" && e.modifiers.control && !e.modifiers.platform && !e.modifiers.alt) {
+          this.open(r.items[this.at], "split");
+          cx.stop_propagation();
+          return;
+        }
         const move = (to) => {
           this.at = Math.max(0, Math.min(n - 1, to));
           const i = r.lines.findIndex((l) => l.index === this.at);
@@ -390,7 +407,6 @@ export default class Sessions extends View {
             if (this.filter) { this.input.set_value(""); this.filter = ""; break; }
             return this.close();
           case "down": case "ctrl-n": move(this.at + 1); break;
-          case "ctrl-s": this.open(r.items[this.at], "split"); break; // same as ⌘↵
           case "up": case "ctrl-p": move(this.at - 1); break;
           case "pagedown": move(this.at + 8); break;
           case "pageup": move(this.at - 8); break;

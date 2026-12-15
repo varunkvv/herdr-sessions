@@ -29,9 +29,11 @@ echo "Installed Sessions in $dest"
 if ! grep -q 'mod.open:sessions' "$app/keys.json" 2>/dev/null; then
   cat <<'EOF'
 
-Open it from the command palette (Sessions: this space's history), or add a
-shortcut under "global" in ~/.config/herdr-app/keys.json:
+Open it from the command palette (Sessions: this space's history), or add
+these to ~/.config/herdr-app/keys.json (the second makes Ctrl+S split, like
+Cmd+Enter, while Sessions is open):
 
-    "cmd-y": "mod.open:sessions"
+    "global":       { "cmd-y": "mod.open:sessions" },
+    "mod:sessions": { "ctrl-s": "sessions.split" }
 EOF
 fi

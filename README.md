@@ -38,11 +38,13 @@ cd herdr-sessions
 `install.sh` builds the helper, copies the mod into `~/.config/herdr-app/mods/sessions`
 and has the app check it. Run it again to update.
 
-Open it from the command palette (**Sessions: this space's history**), or add a
-shortcut under `"global"` in `~/.config/herdr-app/keys.json`:
+Open it from the command palette (**Sessions: this space's history**), or add
+shortcuts to `~/.config/herdr-app/keys.json` (see [`keys.json`](keys.json)): ⌘Y
+opens Sessions, and Ctrl+S inside it resumes the picked session beside your pane.
 
 ```json
-"cmd-y": "mod.open:sessions"
+"global":       { "cmd-y": "mod.open:sessions" },
+"mod:sessions": { "ctrl-s": "sessions.split" }
 ```
 
 Or ask the agent in your Herdr window: *"add the Herdr mod at
