@@ -72,8 +72,10 @@ Click a row to pick it, click again (or double-click) to open it.
   goes back as far as each agent keeps it. Claude Code keeps 30 days by default
   (`cleanupPeriodDays`), and the footer shows your setting.
 - **What counts as this space.** A session belongs to a space if it started in
-  a folder the space is working in (where its terminals are now, or where the
-  space was made), or beneath one, or in another git worktree of the same repo.
+  a folder the space's terminals are in now (the same folders the app names the
+  space after), or beneath one, or in another git worktree of the same repo.
+  Where the space was first made, or where a shell started before you `cd`'d
+  away, doesn't count.
   A space at `~` only includes sessions started in `~` itself; otherwise it
   would claim every session. In All spaces, each session shows the space working
   closest to its folder, and Enter resumes it there (or in a new space).

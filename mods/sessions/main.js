@@ -20,18 +20,19 @@ const AGENT_NAME = { claude: "Claude Code", codex: "Codex", pi: "Pi" };
 
 // ---- data ---------------------------------------------------------------------
 
-// The folders a space is working in: where its panes and terminals are now,
-// and the folder it was made in. The helper adds each repo's other worktrees.
+// The folders a space is working in: where its terminals are now, as the app
+// names spaces. Not the folder the space was made in, nor where a shell first
+// started: both go stale once you cd elsewhere. The helper adds each repo's
+// other worktrees.
 function rootsOf(space) {
   const tabs = new Set(space.tabs.map((t) => t.id));
-  const dirs = new Set([space.folder]);
+  const dirs = new Set();
   for (const p of panes()) if (tabs.has(p.tab) && p.cwd) dirs.add(p.cwd);
   for (const t of terminals()) {
-    if (t.labels?.["herdr.space"] !== space.id || t.state !== "live") continue;
-    if (t.cwd) dirs.add(t.cwd);
-    if (t.foreground?.cwd) dirs.add(t.foreground.cwd);
+    if (t.labels?.["herdr.space"] === space.id && t.state === "live" && t.foreground?.cwd) dirs.add(t.foreground.cwd);
   }
-  return [...dirs].filter(Boolean);
+  if (!dirs.size && space.folder) dirs.add(space.folder); // nothing running yet
+  return [...dirs];
 }
 
 // Same rule as the helper: a folder claims itself and what's beneath it,
