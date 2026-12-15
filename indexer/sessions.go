@@ -58,6 +58,9 @@ func (s Session) ResumeArgv() []string {
 		return []string{"codex", "resume", s.ID}
 	case "pi":
 		return []string{"pi", "--session", s.Path}
+	case "cursor":
+		// `agent` is how the Herdr app starts Cursor; --workspace pins the folder.
+		return []string{"agent", "--resume", s.ID, "--workspace", s.Cwd}
 	}
 	return nil
 }
@@ -144,6 +147,7 @@ func (ix *Index) Save() {
 type candidate struct {
 	agent, path string
 	info        os.FileInfo
+	cursor      *cursorChat // Cursor only: the chat's meta.json
 }
 
 // Load returns sessions in scope (nil scope = everything), newest first.
@@ -152,6 +156,7 @@ func (ix *Index) Load(scope *Scope) []Session {
 	cands = append(cands, claudeFiles(scope)...)
 	cands = append(cands, globFiles("codex", filepath.Join(home(), ".codex", "sessions", "*", "*", "*", "*.jsonl"))...)
 	cands = append(cands, globFiles("pi", filepath.Join(piDir(), "sessions", "*", "*.jsonl"))...)
+	cands = append(cands, cursorFiles(scope)...)
 
 	out := make([]Session, 0, len(cands))
 	var outMu sync.Mutex
@@ -183,6 +188,10 @@ func (ix *Index) Load(scope *Scope) []Session {
 
 func (ix *Index) entry(c candidate) cacheEntry {
 	size, mod := c.info.Size(), c.info.ModTime().UnixNano()
+	if m := c.cursor; m != nil { // a rename only touches meta.json
+		size += m.info.Size()
+		mod = max(mod, m.info.ModTime().UnixNano())
+	}
 	ix.mu.Lock()
 	e, ok := ix.files[c.path]
 	ix.mu.Unlock()
@@ -200,6 +209,9 @@ func (ix *Index) entry(c candidate) cacheEntry {
 			s, keep = parseCodex(r)
 		case "pi":
 			s, keep = parsePi(r)
+		case "cursor":
+			s, keep = parseCursor(r)
+			c.cursor.apply(&s)
 		}
 		f.Close()
 	}
@@ -237,7 +249,7 @@ func globFiles(agent, pattern string) []candidate {
 	out := make([]candidate, 0, len(paths))
 	for _, p := range paths {
 		if fi, err := os.Stat(p); err == nil {
-			out = append(out, candidate{agent, p, fi})
+			out = append(out, candidate{agent: agent, path: p, info: fi})
 		}
 	}
 	return out

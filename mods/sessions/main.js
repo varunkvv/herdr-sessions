@@ -15,8 +15,8 @@ import {
 
 const HELPER = "mods/sessions/bin/herdr-sessions";
 const MARK = { ansi6: "#22a99a", ansi3: "#e3814f", ansi4: "#5b8def", ansi5: "#8b7cf6", ansi2: "#3fae6a", ansi1: "#d9649a" };
-const AGENT_KEY = { claude: "claude", codex: "codex", pi: "pi" };
-const AGENT_NAME = { claude: "Claude Code", codex: "Codex", pi: "Pi" };
+const AGENT_KEY = { claude: "claude", codex: "codex", pi: "pi", cursor: "cursor" };
+const AGENT_NAME = { claude: "Claude Code", codex: "Codex", pi: "Pi", cursor: "Cursor" };
 
 // ---- data ---------------------------------------------------------------------
 
@@ -33,6 +33,15 @@ function rootsOf(space) {
   }
   if (!dirs.size && space.folder) dirs.add(space.folder); // nothing running yet
   return [...dirs];
+}
+
+// Cursor processes in Herdr terminals. The helper asks which chat each has
+// open; Cursor records nothing else that ties a process to a chat.
+function cursorPids() {
+  return terminals()
+    .filter((t) => t.state === "live" && t.foreground?.pid &&
+      (t.program?.key === "cursor" || /(^|\/)(cursor-)?agent$/.test(t.foreground.argv?.[0] ?? "")))
+    .map((t) => t.foreground.pid);
 }
 
 // Same rule as the helper: a folder claims itself and what's beneath it,
@@ -129,6 +138,7 @@ export default class Sessions extends View {
     const args = ["list"];
     if (all) args.push("--all");
     else for (const r of rootsOf(this.space ?? { id: "", tabs: [], folder: "" })) args.push("--root", r);
+    for (const pid of cursorPids()) args.push("--live-pid", String(pid));
     cx.spawn(async (cx) => {
       try {
         const r = await exec(`${appHome()}/${HELPER}`, args, { timeout: 120000 });
@@ -302,7 +312,7 @@ export default class Sessions extends View {
 
   empty(t, r) {
     let title = "No sessions here yet";
-    let body = "Sessions from Claude Code, Codex and Pi started in this space's folders show up here.";
+    let body = "Sessions from Claude Code, Codex, Pi and Cursor started in this space's folders show up here.";
     if (this.error) {
       title = "Couldn't read sessions";
       body = /ENOENT|not found|No such file|cannot start|spawn/i.test(this.error)

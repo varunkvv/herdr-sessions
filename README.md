@@ -66,7 +66,7 @@ Click a row to pick it, click again (or double-click) to open it.
 
 ## How it works
 
-- **No copies.** Claude Code, Codex and Pi store their transcripts on disk. The
+- **No copies.** Claude Code, Codex, Pi and Cursor store their transcripts on disk. The
   helper (`indexer/`, installed as `bin/herdr-sessions`) reads those stores and
   keeps a small summary cache, so only changed files are read again. History
   goes back as far as each agent keeps it. Claude Code keeps 30 days by default
@@ -83,14 +83,22 @@ Click a row to pick it, click again (or double-click) to open it.
   a session started in, so that folder is used even if the agent later `cd`'d
   elsewhere.
 - **Open sessions aren't resumed twice.** Claude Code records which process runs
-  which session (`~/.claude/sessions/<pid>.json`). The mod matches that to the
-  terminal running the process, marks the row *open*, and Enter goes to it.
+  which session (`~/.claude/sessions/<pid>.json`), and a running Cursor CLI keeps
+  its chat's `store.db` open (checked with `lsof`, only for Cursor processes in
+  Herdr terminals). The mod matches that to the terminal running the process,
+  marks the row *open*, and Enter goes to it. Codex and Pi sessions are marked
+  open only when they were started with their session in the command line, as
+  Sessions starts them.
 
 | Agent | Store | Title | Resumed with |
 | --- | --- | --- | --- |
 | Claude Code | `~/.claude/projects` (or `$CLAUDE_CONFIG_DIR`) | `/rename` name, else its AI title | `claude --resume <id>` |
 | Codex | `~/.codex/sessions` (interactive sessions, not `codex exec`) | Thread name | `codex resume <id>` |
 | Pi | `~/.pi/agent/sessions` | Session name | `pi --session <file>` |
+| Cursor (CLI) | `~/.cursor/chats/*/<id>/meta.json`, prompts from `~/.cursor/projects/*/agent-transcripts/<id>/` | Chat title, as in `agent ls` | `agent --resume <id> --workspace <folder>` |
+
+Cursor keeps transcripts for its editor chats too, but the CLI can't resume
+those (it opens a blank chat), so only the CLI's own chats are listed.
 
 Sessions without a title use their first prompt. Spaces on other machines
 aren't supported yet.

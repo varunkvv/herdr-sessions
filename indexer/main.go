@@ -3,6 +3,7 @@
 //
 //	herdr-sessions list --root DIR [--root DIR...]   sessions that started in those folders
 //	herdr-sessions list --all                        every session
+//	  --live-pid PID                                 a Cursor process in a Herdr terminal (repeatable)
 package main
 
 import (
@@ -13,6 +14,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 )
@@ -30,6 +32,12 @@ func main() {
 	fs := flag.NewFlagSet("list", flag.ExitOnError)
 	var roots []string
 	fs.Func("root", "a folder of the space (repeatable)", func(s string) error { roots = append(roots, s); return nil })
+	var pids []int
+	fs.Func("live-pid", "a Cursor process to match to its chat (repeatable)", func(s string) error {
+		n, err := strconv.Atoi(s)
+		pids = append(pids, n)
+		return err
+	})
 	all := fs.Bool("all", false, "every session, whatever folder it started in")
 	state := fs.String("state", defaultStateDir(), "where to keep the summary cache")
 	_ = fs.Parse(os.Args[2:])
@@ -52,10 +60,14 @@ func main() {
 	ix.Save()
 
 	live := claudeLive()
+	cursor := cursorLive(pids)
 	for i := range ss {
 		ss[i].Resume = ss[i].ResumeArgv()
-		if ss[i].Agent == "claude" {
+		switch ss[i].Agent {
+		case "claude":
 			ss[i].PID = live[ss[i].ID]
+		case "cursor":
+			ss[i].PID = cursor[ss[i].ID]
 		}
 	}
 	if ss == nil {
