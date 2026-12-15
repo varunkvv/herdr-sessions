@@ -5,7 +5,7 @@ min_herdr_version = "0.9.5"
 description = "Every agent session a space has had, for as long as the agent keeps it. Search them, resume one in a new tab or split, or jump to the one already running."
 platforms = ["macos", "linux"]
 
-# Needs Go 1.25+ at install time. A single static binary afterwards.
+# Needs Go 1.26+ at install time. A single static binary afterwards.
 [[build]]
 command = ["go", "build", "-trimpath", "-o", "bin/herdr-sessions", "."]
 

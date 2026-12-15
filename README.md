@@ -63,7 +63,7 @@ or jump to the pane where it is already open.
 
 ## Install
 
-Needs Go 1.25+ to build.
+Needs Go 1.26+ to build.
 
 ```bash
 herdr plugin install varunkvv/herdr-sessions
