@@ -1,7 +1,8 @@
 // Sessions: every agent conversation this space has had, for as long as the
 // agent keeps it. Type to filter, ↑/↓ to pick, Enter to resume it in a new tab
 // (or jump to it if it is already open), Cmd+Enter to resume it beside the
-// focused pane, Tab to switch between this space and all spaces, Esc to leave.
+// focused pane (Ctrl+S too), Tab to switch between this space and all spaces,
+// Esc to leave. Cursor editor chats are listed read-only: the CLI can't resume them.
 //
 // The agents' own transcript stores are read by a small helper
 // (bin/herdr-sessions, built by install.sh), which caches a summary per file.
@@ -10,7 +11,7 @@ import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, ScrollHandle } from "gpui-base";
 import {
   exec, appHome, home, checking, spaces, panes, terminals, focused, knownAgents, run,
-  theme, props, closeOverlay, shared,
+  theme, props, closeOverlay, shared, notify,
 } from "herdr";
 
 const HELPER = "mods/sessions/bin/herdr-sessions";
@@ -204,6 +205,9 @@ export default class Sessions extends View {
   open(item, how) {
     if (!item) return;
     const s = item.s;
+    if (s.readonly) {
+      return notify({ title: "This is a Cursor editor chat", body: "Sessions can show it, but the Cursor CLI can't resume it. Open it from the Cursor editor.", level: "info" });
+    }
     this.close();
     if (item.terminal) return run("agent.focus", { terminal: item.terminal });
     const name = item.name.length > 32 ? item.name.slice(0, 31).trimEnd() + "…" : item.name;
@@ -245,7 +249,7 @@ export default class Sessions extends View {
     const s = item.s;
     const meta = [];
     if (s.branch) meta.push(s.branch);
-    meta.push(tilde(s.cwd, this.home));
+    meta.push(s.cwd ? tilde(s.cwd, this.home) : "no folder");
     meta.push(`${s.turns} prompt${s.turns === 1 ? "" : "s"}`);
     return h_flex()
       .id(`ss-${s.agent}-${s.id}`)
@@ -273,7 +277,8 @@ export default class Sessions extends View {
           .when(item.terminal, (el) => el.child(
             h_flex().gap(4).items_center()
               .child(div().size(6).rounded(3).bg(t.working))
-              .child(div().text_size(10.5).text_color(t.working).child("open")))),
+              .child(div().text_size(10.5).text_color(t.working).child("open"))))
+          .when(!!s.readonly, (el) => el.child(div().text_size(10.5).text_color(t.dim).child("read-only"))),
       );
   }
 
@@ -296,11 +301,14 @@ export default class Sessions extends View {
         h_flex().px(10).py(7).gap(8).rounded(8).items_center().bg(t.raised)
           .child(div().size(7).rounded(4).bg(t.working))
           .child(div().text_size(12).text_color(t.foreground).child("Open right now. Enter takes you to it."))))
+      .when(!!s.readonly, (el) => el.child(
+        div().px(10).py(7).rounded(8).bg(t.raised).text_size(12).line_height("18px").text_color(t.muted).whitespace_normal()
+          .child("A Cursor editor chat. Read-only here: the Cursor CLI can't resume it.")))
       .child(v_flex().gap(6).children([
-        field("Agent", AGENT_NAME[s.agent] ?? s.agent),
-        field("Folder", tilde(s.cwd, this.home)),
+        field("Agent", s.readonly ? "Cursor editor" : (AGENT_NAME[s.agent] ?? s.agent)),
+        field("Folder", s.cwd ? tilde(s.cwd, this.home) : "no folder"),
         field("Branch", s.branch),
-        field("Started", stamp(Date.parse(s.started))),
+        field("Started", Date.parse(s.started) > 0 ? stamp(Date.parse(s.started)) : null),
         field("Active", ago(item.updated, Date.now())),
         field("Prompts", String(s.turns)),
       ].filter(Boolean)))
@@ -361,7 +369,7 @@ export default class Sessions extends View {
             : this.row(l.item, l.index === this.at)));
 
     const spaceName = this.space?.name ?? "this space";
-    const open = sel?.terminal ? "go to it" : "resume in a new tab";
+    const open = sel?.s.readonly ? "read-only" : sel?.terminal ? "go to it" : "resume in a new tab";
 
     return v_flex()
       .id("sessions")
@@ -382,6 +390,7 @@ export default class Sessions extends View {
             if (this.filter) { this.input.set_value(""); this.filter = ""; break; }
             return this.close();
           case "down": case "ctrl-n": move(this.at + 1); break;
+          case "ctrl-s": this.open(r.items[this.at], "split"); break; // same as ⌘↵
           case "up": case "ctrl-p": move(this.at - 1); break;
           case "pagedown": move(this.at + 8); break;
           case "pageup": move(this.at - 8); break;
@@ -413,7 +422,7 @@ export default class Sessions extends View {
       // Footer: keys, and how far back history goes.
       .child(h_flex().px(18).py(10).gap(16).items_center().border_t(1).border_color(t.border)
         .child(key("↵", open))
-        .child(key("⌘↵", "beside this pane"))
+        .when(!sel?.s.readonly, (el) => el.child(key("⌘↵", "beside this pane")))
         .child(key("⇥", this.all ? "this space" : "all spaces"))
         .child(div().flex_1())
         .child(div().text_size(11).text_color(t.dim).child(

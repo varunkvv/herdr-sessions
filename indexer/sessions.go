@@ -33,6 +33,9 @@ type Session struct {
 	Started time.Time `json:"started"`
 	Updated time.Time `json:"updated"`
 
+	// Cursor editor chats: listed and searchable, but the CLI can't resume them.
+	ReadOnly bool `json:"readonly,omitempty"`
+
 	// Filled in for output only, never cached.
 	Resume []string `json:"resume,omitempty"` // argv that reopens it, run in Cwd
 	PID    int      `json:"pid,omitempty"`    // live process running it, if any
@@ -51,6 +54,9 @@ func (s Session) Name() string {
 
 // ResumeArgv reopens the session in its own working directory.
 func (s Session) ResumeArgv() []string {
+	if s.ReadOnly {
+		return nil
+	}
 	switch s.Agent {
 	case "claude":
 		return []string{"claude", "--resume", s.ID}
@@ -147,7 +153,8 @@ func (ix *Index) Save() {
 type candidate struct {
 	agent, path string
 	info        os.FileInfo
-	cursor      *cursorChat // Cursor only: the chat's meta.json
+	cursor      *cursorChat // Cursor CLI chats: the chat's meta.json
+	slug        string      // Cursor editor chats: the transcript's project folder name
 }
 
 // Load returns sessions in scope (nil scope = everything), newest first.
@@ -157,6 +164,7 @@ func (ix *Index) Load(scope *Scope) []Session {
 	cands = append(cands, globFiles("codex", filepath.Join(home(), ".codex", "sessions", "*", "*", "*", "*.jsonl"))...)
 	cands = append(cands, globFiles("pi", filepath.Join(piDir(), "sessions", "*", "*.jsonl"))...)
 	cands = append(cands, cursorFiles(scope)...)
+	cands = append(cands, cursorEditorFiles(scope)...)
 
 	out := make([]Session, 0, len(cands))
 	var outMu sync.Mutex
@@ -182,7 +190,18 @@ func (ix *Index) Load(scope *Scope) []Session {
 	close(work)
 	wg.Wait()
 
-	sort.Slice(out, func(i, j int) bool { return out[i].Updated.After(out[j].Updated) })
+	// Newest first; ties (files touched together) in a fixed order, so the
+	// list doesn't reshuffle between opens.
+	sort.Slice(out, func(i, j int) bool {
+		a, b := out[i], out[j]
+		if !a.Updated.Equal(b.Updated) {
+			return a.Updated.After(b.Updated)
+		}
+		if a.Agent != b.Agent {
+			return a.Agent < b.Agent
+		}
+		return a.ID < b.ID
+	})
 	return out
 }
 
@@ -211,7 +230,12 @@ func (ix *Index) entry(c candidate) cacheEntry {
 			s, keep = parsePi(r)
 		case "cursor":
 			s, keep = parseCursor(r)
-			c.cursor.apply(&s)
+			if c.cursor != nil {
+				c.cursor.apply(&s)
+			} else { // an editor chat: no meta.json, so the folder comes from the slug
+				s.ID, s.ReadOnly = filepath.Base(filepath.Dir(c.path)), true
+				s.Cwd = cursorFolder(c.slug)
+			}
 		}
 		f.Close()
 	}

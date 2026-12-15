@@ -58,7 +58,7 @@ To remove it: `rm -rf ~/.config/herdr-app/mods/sessions ~/Library/Caches/herdr-s
 | type | Filter by title, prompts, branch, folder or agent. Every word must match |
 | ↑ ↓, ctrl+p ctrl+n, page up/down | Pick a session |
 | Enter | Resume it in a new tab, in its own folder. If it's already open, go to it |
-| Cmd+Enter | Resume it beside the focused pane |
+| Cmd+Enter or Ctrl+S | Resume it beside the focused pane |
 | Tab | Switch between this space and all spaces |
 | Esc | Clear the filter, then close |
 
@@ -97,8 +97,12 @@ Click a row to pick it, click again (or double-click) to open it.
 | Pi | `~/.pi/agent/sessions` | Session name | `pi --session <file>` |
 | Cursor (CLI) | `~/.cursor/chats/*/<id>/meta.json`, prompts from `~/.cursor/projects/*/agent-transcripts/<id>/` | Chat title, as in `agent ls` | `agent --resume <id> --workspace <folder>` |
 
-Cursor keeps transcripts for its editor chats too, but the CLI can't resume
-those (it opens a blank chat), so only the CLI's own chats are listed.
+Cursor keeps transcripts for its editor chats too. They're listed read-only:
+you can find and read them, but the CLI can't resume them (it opens a blank
+chat), so Enter explains that instead. Their folder is decoded from the
+transcript's project folder name; a multi-root workspace stands for its first
+folder, and chats from a window with no folder (or a workspace that's gone)
+appear under All spaces only.
 
 Sessions without a title use their first prompt. Spaces on other machines
 aren't supported yet.

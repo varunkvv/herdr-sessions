@@ -112,6 +112,15 @@ func TestCursorStore(t *testing.T) {
 	write(h+"/.cursor/projects/"+slug+"/agent-transcripts/"+cli+"/"+cli+".jsonl", prompt)
 	write(h+"/.cursor/projects/"+slug+"/agent-transcripts/"+editor+"/"+editor+".jsonl", prompt)
 
+	if err := os.MkdirAll(cwd, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// The editor chat was used 1h later, so it sorts first.
+	later := time.UnixMilli(1797276184803).Add(time.Hour)
+	if err := os.Chtimes(h+"/.cursor/projects/"+slug+"/agent-transcripts/"+editor+"/"+editor+".jsonl", later, later); err != nil {
+		t.Fatal(err)
+	}
+
 	in := &Scope{}
 	in.Add(h + "/code")
 	out := &Scope{}
@@ -119,10 +128,21 @@ func TestCursorStore(t *testing.T) {
 
 	ix := OpenIndex(t.TempDir())
 	ss := ix.Load(in)
-	if len(ss) != 1 {
-		t.Fatalf("got %d sessions, want just the CLI chat: %+v", len(ss), ss)
+	if len(ss) != 2 {
+		t.Fatalf("got %d sessions, want the CLI chat and the editor chat: %+v", len(ss), ss)
 	}
-	s := ss[0]
+	ed := ss[0]
+	switch {
+	case ed.ID != editor || !ed.ReadOnly:
+		t.Errorf("editor chat = %s readonly=%v", ed.ID, ed.ReadOnly)
+	case ed.Cwd != cwd:
+		t.Errorf("editor cwd = %q; want the slug decoded to %q", ed.Cwd, cwd)
+	case ed.ResumeArgv() != nil:
+		t.Errorf("editor chat must not resume: %q", ed.ResumeArgv())
+	case !ed.Updated.Equal(later):
+		t.Errorf("editor updated = %v; want the transcript's mtime", ed.Updated)
+	}
+	s := ss[1]
 	switch {
 	case s.Agent != "cursor" || s.ID != cli:
 		t.Errorf("agent/id = %s/%s", s.Agent, s.ID)
@@ -137,5 +157,43 @@ func TestCursorStore(t *testing.T) {
 	}
 	if ss := ix.Load(out); len(ss) != 0 {
 		t.Errorf("a space elsewhere got %d Cursor sessions", len(ss))
+	}
+}
+
+func TestCursorFolder(t *testing.T) {
+	h := t.TempDir()
+	for _, d := range []string{"/my-repo/sub_dir", "/a.b/c", "/proj/one"} {
+		if err := os.MkdirAll(h+d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ws := h + "/kirby_and_dashboard.code-workspace"
+	if err := os.WriteFile(ws, []byte(`{"folders":[{"path":"proj/one"},{"path":"/elsewhere"}]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for in, want := range map[string]string{
+		h + "/my-repo/sub_dir": h + "/my-repo/sub_dir",
+		h + "/a.b/c":           h + "/a.b/c",
+		ws:                     h + "/proj/one", // a workspace file stands for its first folder
+		h + "/gone/away":       "",
+	} {
+		if got := cursorFolder(cursorSlug(in)); got != want {
+			t.Errorf("cursorFolder(%q) = %q, want %q", cursorSlug(in), got, want)
+		}
+	}
+	for _, slug := range []string{"empty-window", "1773937271040"} {
+		if got := cursorFolder(slug); got != "" {
+			t.Errorf("%s = %q, want no folder", slug, got)
+		}
+	}
+}
+
+func TestParseCursorStamp(t *testing.T) {
+	got := parseCursorStamp("<timestamp>Monday, Dec 14, 2026, 12:12 PM (UTC-6)</timestamp>\n<user_query>x</user_query>")
+	if want := time.Date(2026, 12, 14, 18, 12, 0, 0, time.UTC); !got.Equal(want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+	if got := parseCursorStamp("<timestamp>Friday, Jul 17, 2026, 10:47 AM (UTC+5:30)</timestamp>"); !got.Equal(time.Date(2026, 7, 17, 5, 17, 0, 0, time.UTC)) {
+		t.Errorf("half-hour zone: got %v", got.UTC())
 	}
 }
