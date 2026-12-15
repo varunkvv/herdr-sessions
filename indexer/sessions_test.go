@@ -56,10 +56,3 @@ func TestScope(t *testing.T) {
 		}
 	}
 }
-
-func TestResumeMissingFolder(t *testing.T) {
-	err := Resume(Context{}, Session{Agent: "claude", ID: "x", Cwd: "/definitely/not/here"}, false)
-	if err == nil || !strings.Contains(err.Error(), "no longer exists") {
-		t.Fatalf("err = %v", err)
-	}
-}

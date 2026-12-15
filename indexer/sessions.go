@@ -32,6 +32,10 @@ type Session struct {
 	Turns   int       `json:"turns"`
 	Started time.Time `json:"started"`
 	Updated time.Time `json:"updated"`
+
+	// Filled in for output only, never cached.
+	Resume []string `json:"resume,omitempty"` // argv that reopens it, run in Cwd
+	PID    int      `json:"pid,omitempty"`    // live process running it, if any
 }
 
 // Name is what the list shows: the session's title, else its first prompt.

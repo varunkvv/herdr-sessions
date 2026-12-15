@@ -1,0 +1,8 @@
+{
+  "place": "none",
+  "title": "Sessions",
+  "overlay": { "kind": "popup", "at": "top", "offset": 40, "width": 920, "height": 0.8 },
+  "palette": [
+    { "title": "Sessions: this space's history", "command": "mod.open", "args": { "name": "sessions" }, "words": "history resume past old conversations claude codex pi agent" }
+  ]
+}
